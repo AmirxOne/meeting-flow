@@ -123,14 +123,9 @@ export async function POST(req: NextRequest) {
         tlsRejectUnauthorized: tls ?? true,
       });
 
-      let searchTested = false;
-      if (input.sampleEmail) {
-        searchTested = true;
-        // null یعنی کاربر در دایرکتوری نبود ولی جست‌وجو سالم بود؛ throw = خطای اتصال
-        await client.authenticate(input.sampleEmail, "__mehrsa_probe__");
-      }
-      // null = سرور جواب داد و کاربر پیدا نشد (طبیعی)؛ throw = خطای اتصال/bind
-      const probe = await client.authenticate("nonexistent-probe@mehrsa.invalid", "__mehrsa_probe__");
+      // جست‌وجوی واقعی با حساب سرویس — anonymous bind برخی ADها را سبز نشان می‌دهد در حالی که رمز غلط است
+      const probeCount = await client.listUsers(5);
+      const searchTested = true;
 
       await audit({
         actorId: actor.id,
@@ -138,14 +133,13 @@ export async function POST(req: NextRequest) {
         action: "LDAP_TEST",
         entity: "LdapSettings",
         entityId: actor.orgId,
-        newValue: { reachable: true, searchTested: searchTested && probe === null },
+        newValue: { reachable: true, searchTested: true, probeCount: probeCount.length },
       });
       return ok({
         ok: true,
-        message: input.sampleEmail
-          ? "اتصال برقرار است و جست‌وجوی کاربر کار می‌کند"
-          : "اتصال به دایرکتوری برقرار است",
+        message: "اتصال برقرار است و جست‌وجوی دایرکتوری کار می‌کند",
         searchTested,
+        probeCount: probeCount.length,
       });
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";

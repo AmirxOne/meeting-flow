@@ -129,7 +129,7 @@ export class LdapJsClient implements LdapClient {
         // در AD شیء computer هم objectClass=user دارد — با !user آن را کنار می‌گذاریم
         const isAD = /(^|,)dc=/i.test(this.config.baseDn);
         const filter = isAD
-          ? "(&(objectClass=user)(!(objectClass=computer)))"
+          ? "(&(objectClass=user)(!(objectClass=computer))(!(userAccountControl:1.2.840.113556.1.4.803:=2)))"
           : "(|(objectClass=user)(objectClass=inetOrgPerson))";
         let sizeLimited = false;
         client.search(
