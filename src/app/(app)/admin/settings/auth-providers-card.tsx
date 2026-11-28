@@ -13,7 +13,7 @@ import { api, type ApiError } from "@/lib/api";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { cn, faNum } from "@/lib";
+import { cn, faNum, formatJalali } from "@/lib";
 import { ChevronDown, KeyRound, ShieldCheck, Users, Building2 } from "@/components/ui/icon";
 
 /* ── سوییچ inline — هم‌سبک با بقیه‌ی تنظیمات ── */
@@ -96,7 +96,20 @@ export function AuthProvidersCard() {
 
   const ldapQ = useQuery({
     queryKey: ["auth-providers-admin"],
-    queryFn: () => api<{ orgLdap: LdapForm | null }>("/api/admin/auth-providers"),
+    queryFn: () =>
+      api<{
+        orgLdap: LdapForm | null;
+        syncStatus: {
+          lastAttemptAt: string | null;
+          lastSuccessAt: string | null;
+          lastStatus: string | null;
+          runs?: {
+            eligibleCount: number; created: number; updated: number;
+            disabled: number; reactivated: number; skipped: number; failed: number;
+            error: string | null;
+          }[];
+        } | null;
+      }>("/api/admin/auth-providers"),
   });
   useEffect(() => { if (ldapQ.data?.orgLdap) setForm({ ...EMPTY_LDAP, ...ldapQ.data.orgLdap }); }, [ldapQ.data]);
   const saveLdapMut = useMutation({
@@ -123,6 +136,23 @@ export function AuthProvidersCard() {
       else { setDirUsers(null); push(r.message || "خواندن دایرکتوری ناموفق بود", "error"); }
     },
     onError: (e) => push((e as ApiError).message || "ناموفق بود", "error"),
+  });
+
+  // همگام‌سازی دستی — جدا از تست اتصال: اکانت‌ها را می‌سازد/به‌روز می‌کند
+  const syncMut = useMutation({
+    mutationFn: () => api<{ ok: boolean; status?: string; created?: number; updated?: number; disabled?: number; reactivated?: number; skipped?: number; failed?: number; eligibleCount?: number }>("/api/admin/ldap-sync", {
+      method: "POST",
+    }),
+    onSuccess: (r) => {
+      if (r.ok) {
+        push(
+          `همگام‌سازی ${r.status === "SUCCESS" ? "کامل" : "بخشی"}: ${faNum(r.created ?? 0)} ساخته، ${faNum(r.updated ?? 0)} به‌روز، ${faNum(r.disabled ?? 0)} غیرفعال`,
+          r.status === "SUCCESS" ? "success" : "info",
+        );
+        qc.invalidateQueries({ queryKey: ["auth-providers-admin"] });
+      }
+    },
+    onError: (e) => push((e as ApiError).message || "همگام‌سازی ناموفق بود", "error"),
   });
 
   const testMut = useMutation({
@@ -254,6 +284,9 @@ export function AuthProvidersCard() {
                 <Users className="h-3.5 w-3.5" />
                 کاربران دایرکتوری
               </Button>
+              <Button size="sm" variant="outline" loading={syncMut.isPending} onClick={() => syncMut.mutate()} disabled={!form.enabled}>
+                همگام‌سازی کاربران
+              </Button>
               <Button
                 size="sm"
                 loading={saveLdapMut.isPending}
@@ -263,6 +296,33 @@ export function AuthProvidersCard() {
                 ذخیره LDAP
               </Button>
             </div>
+            {ldapQ.data?.syncStatus?.lastAttemptAt && (
+              <div className="rounded-md border border-line bg-paper-soft/60 px-3 py-2.5">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+                  <span className="font-bold">همگام‌سازی دایرکتوری:</span>
+                  <span className={cn(
+                    "rounded-full px-2 py-0.5 text-[10px] font-bold",
+                    ldapQ.data.syncStatus.lastStatus === "SUCCESS" && "bg-emerald-100 text-emerald-800",
+                    ldapQ.data.syncStatus.lastStatus === "PARTIAL" && "bg-amber-100 text-amber-800",
+                    ldapQ.data.syncStatus.lastStatus === "FAILED" && "bg-red-100 text-red-800",
+                    ldapQ.data.syncStatus.lastStatus === "RUNNING" && "bg-blue-100 text-blue-800",
+                  )}>
+                    {ldapQ.data.syncStatus.lastStatus === "SUCCESS" ? "موفق" : ldapQ.data.syncStatus.lastStatus === "PARTIAL" ? "بخشی" : ldapQ.data.syncStatus.lastStatus === "FAILED" ? "ناموفق" : "در حال اجرا"}
+                  </span>
+                  {ldapQ.data.syncStatus.lastSuccessAt && (
+                    <span className="text-ink-soft">آخرین موفق: {formatJalali(new Date(ldapQ.data.syncStatus.lastSuccessAt), { withTime: true, monthName: true })}</span>
+                  )}
+                  {ldapQ.data.syncStatus.runs?.[0] && (
+                    <span className="text-ink-faint">
+                      {faNum(ldapQ.data.syncStatus.runs[0].eligibleCount ?? 0)} کاربر دایرکتوری · {faNum(ldapQ.data.syncStatus.runs[0].created ?? 0)} ساخته · {faNum(ldapQ.data.syncStatus.runs[0].updated ?? 0)} به‌روز · {faNum(ldapQ.data.syncStatus.runs[0].disabled ?? 0)} غیرفعال
+                    </span>
+                  )}
+                </div>
+                {ldapQ.data.syncStatus.runs?.[0]?.error && (
+                  <p className="mt-1 truncate text-[10.5px] text-red-600">{ldapQ.data.syncStatus.runs[0].error}</p>
+                )}
+              </div>
+            )}
             {testMsg && (
               <p className={cn("rounded-md px-2.5 py-2 text-[11.5px]", testMsg.ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700")}>
                 {testMsg.message}

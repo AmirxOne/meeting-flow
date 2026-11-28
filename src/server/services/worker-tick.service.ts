@@ -8,6 +8,7 @@ export async function runWorkerTick(): Promise<{
   completed: number;
   waitlist: number;
   availability?: { created: number; notified: number; expired: number };
+  ldapSync?: string;
 }> {
   const sent = await processDueReminders();
   const completed = await processMeetingLifecycle();
@@ -20,7 +21,15 @@ export async function runWorkerTick(): Promise<{
   } catch (e) {
     console.error("[worker] availability tick error:", e);
   }
-  return { sent, completed, waitlist, availability };
+  // همگام‌سازی LDAP — فاصله‌ی قابل تنظیم؛ خاموش وقتی LDAP فعال نیست
+  let ldapSync: string | undefined;
+  try {
+    const { runScheduledLdapSyncIfDue } = await import("./ldap-sync-schedule.service");
+    ldapSync = await runScheduledLdapSyncIfDue();
+  } catch (e) {
+    console.error("[worker] ldap sync tick error:", e);
+  }
+  return { sent, completed, waitlist, availability, ldapSync };
 }
 
 /** Run tick and persist heartbeat for admin / health checks. */

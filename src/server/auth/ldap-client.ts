@@ -10,6 +10,12 @@ export interface LdapUserProfile {
   fullName: string;
   department?: string;
   jobTitle?: string;
+  /** AD objectGUID (hex) — کلید پایدار identity */
+  objectGUID?: string;
+  /** OpenLDAP entryUUID */
+  entryUUID?: string;
+  /** DN کامل entry */
+  dn?: string;
 }
 
 export interface LdapClient {
@@ -54,7 +60,7 @@ function searchUserDn(
       {
         scope: "sub",
         filter,
-        attributes: ["mail", "cn", "displayName", "department", "title", "userPrincipalName", "sAMAccountName"],
+        attributes: ["mail", "cn", "displayName", "department", "title", "userPrincipalName", "sAMAccountName", "objectGUID", "entryUUID"],
         sizeLimit: 2,
       },
       (err, res) => {
@@ -82,7 +88,13 @@ function attrsFromEntry(entry: ldap.SearchEntry): Record<string, string> {
   const out: Record<string, string> = {};
   for (const attr of entry.attributes) {
     const val = attr.vals?.[0];
-    if (val != null) out[attr.type] = val.toString();
+    if (val == null) continue;
+    // objectGUID در AD باینری است — به هکس پایدار تبدیل شود (toString مستقیم زباله می‌دهد)
+    if (attr.type === "objectGUID" && Buffer.isBuffer(val)) {
+      out[attr.type] = val.toString("hex");
+    } else {
+      out[attr.type] = val.toString();
+    }
   }
   return out;
 }
@@ -107,6 +119,8 @@ function profileFromAttrs(email: string, attrs: Record<string, string>): LdapUse
     fullName,
     department: readAttr(attrs, "department"),
     jobTitle: readAttr(attrs, "title"),
+    ...(readAttr(attrs, "objectGUID") ? { objectGUID: readAttr(attrs, "objectGUID") } : {}),
+    ...(readAttr(attrs, "entryUUID") ? { entryUUID: readAttr(attrs, "entryUUID") } : {}),
   };
 }
 
@@ -126,25 +140,26 @@ export class LdapJsClient implements LdapClient {
       await promisifyBind(client, this.config.bindDn, this.config.bindPassword);
       return await new Promise<LdapUserProfile[]>((resolve, reject) => {
         const users: LdapUserProfile[] = [];
-        // در AD شیء computer هم objectClass=user دارد — با !user آن را کنار می‌گذاریم
-        const isAD = /(^|,)dc=/i.test(this.config.baseDn);
-        const filter = isAD
-          ? "(&(objectClass=user)(!(objectClass=computer))(!(userAccountControl:1.2.840.113556.1.4.803:=2)))"
-          : "(|(objectClass=user)(objectClass=inetOrgPerson))";
+        // فیلتر یکسان سازگار با AD و OpenLDAP:
+        // AD → شاخه‌ی objectClass=user (بدون computer/غیرفعال)؛ OpenLDAP → شاخه‌ی inetOrgPerson
+        const filter =
+          "(|(&(objectClass=user)(!(objectClass=computer))(!(userAccountControl:1.2.840.113556.1.4.803:=2)))(objectClass=inetOrgPerson))";
         let sizeLimited = false;
         client.search(
           this.config.baseDn,
           {
             scope: "sub",
             filter,
-            attributes: ["mail", "cn", "displayName", "department", "title", "userPrincipalName", "sAMAccountName"],
+            attributes: ["mail", "cn", "displayName", "department", "title", "userPrincipalName", "sAMAccountName", "objectGUID", "entryUUID"],
             sizeLimit: limit,
           },
           (err, res) => {
             if (err) { reject(err); return; }
             res.on("searchEntry", (entry: ldap.SearchEntry) => {
               const attrs = attrsFromEntry(entry);
-              users.push(profileFromAttrs(attrs.mail ?? entry.dn.toString(), attrs));
+              const profile = profileFromAttrs(attrs.mail ?? entry.dn.toString(), attrs);
+              profile.dn = entry.dn.toString();
+              users.push(profile);
             });
             // ADهای بزرگ وسط جستجو SizeLimitExceeded می‌دهند — نتایج تا آن لحظه معتبرند
             res.on("error", (e) => {
@@ -201,7 +216,9 @@ export class LdapJsClient implements LdapClient {
     attachLdapErrorSink(userClient);
     try {
       await promisifyBind(userClient, userDn, password);
-      return profileFromAttrs(email, attrs);
+      const profile = profileFromAttrs(email, attrs);
+      profile.dn = userDn;
+      return profile;
     } catch (e) {
       // InvalidCredentials (کد LDAP 49) = رمز اشتباه → invalid؛ بقیه (اتصال و…) rethrow
       const err = e as { name?: string; code?: number | string };

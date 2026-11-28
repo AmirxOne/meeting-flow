@@ -4,9 +4,41 @@ import { prisma } from "@/server/db";
 import { HttpError } from "@/server/auth/session";
 import type { LdapUserProfile } from "./ldap-client";
 
-/** Find existing user by email or auto-provision with EMPLOYEE role. */
-export async function findOrProvisionLdapUser(profile: LdapUserProfile, orgId: string) {
+/**
+ * Find existing user (by stable external identity → email) or auto-provision with EMPLOYEE role.
+ * اکانتی که sync پس‌زمینه ساخته باید در اولین لاگین همان اکانت بازگردانده شود — نه اکانت دوم.
+ */
+export async function findOrProvisionLdapUser(
+  profile: LdapUserProfile & { objectGUID?: string; entryUUID?: string; dn?: string },
+  orgId: string,
+) {
   const email = profile.email.toLowerCase();
+
+  // ۱) کلید پایدار: اکانت sync شده با externalId — حتی اگر ایمیلش عوض شده باشد
+  const externalId = profile.objectGUID
+    ? `guid:${profile.objectGUID}`
+    : profile.entryUUID
+      ? `uuid:${profile.entryUUID}`
+      : profile.dn
+        ? `dn:${profile.dn}`
+        : null;
+  if (externalId) {
+    const byExternal = await prisma.user.findUnique({
+      where: { externalId },
+      include: { roles: { include: { role: true } } },
+    });
+    if (byExternal) {
+      // ایمیل دایرکتوری عوض شده → به‌روزش کن (auth مالکیت identity را دارد)
+      if (byExternal.email !== email) {
+        return prisma.user.update({
+          where: { id: byExternal.id },
+          data: { email },
+          include: { roles: { include: { role: true } } },
+        });
+      }
+      return byExternal;
+    }
+  }
 
   const existing = await prisma.user.findUnique({
     where: { email },
@@ -21,15 +53,21 @@ export async function findOrProvisionLdapUser(profile: LdapUserProfile, orgId: s
       throw new HttpError(401, "ایمیل، شماره موبایل یا رمز عبور اشتباه است", "BAD_CREDENTIALS");
     }
 
+    // احراز هویت LDAP موفق — پیوند identity روی اکانت (بدون دست‌زدن به نقش‌ها/رمز محلی)
+    const ldapOwned = existing.authProvider === "LDAP" || Boolean(existing.externalId);
+
     const needsUpdate =
+      !ldapOwned ||
       existing.fullName !== profile.fullName ||
       (profile.jobTitle && existing.jobTitle !== profile.jobTitle) ||
-      (profile.department && existing.department !== profile.department);
+      (profile.department && existing.department !== profile.department) ||
+      (externalId && existing.externalId !== externalId);
 
     if (needsUpdate) {
       return prisma.user.update({
         where: { id: existing.id },
         data: {
+          ...(externalId ? { externalId, authProvider: "LDAP" as const } : {}),
           fullName: profile.fullName,
           ...(profile.jobTitle ? { jobTitle: profile.jobTitle } : {}),
           ...(profile.department ? { department: profile.department } : {}),
@@ -56,6 +94,7 @@ export async function findOrProvisionLdapUser(profile: LdapUserProfile, orgId: s
       department: profile.department ?? null,
       passwordHash,
       orgId,
+      ...(externalId ? { externalId, authProvider: "LDAP" } : {}),
       roles: { create: [{ roleId: employeeRole.id }] },
     },
     include: { roles: { include: { role: true } } },

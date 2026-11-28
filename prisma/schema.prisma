@@ -55,6 +55,19 @@ model User {
    * Per-event channel opt-out. Null = org REMINDER_CHANNELS defaults (all on).
    */
   notificationPrefs     Json?
+  /**
+   * LDAP/AD — stable external identity (AD objectGUID / LDAP entryUUID).
+   * Null = locally managed account (never auto-converted).
+   */
+  externalId            String?               @unique
+  /**
+   * LOCAL (default) | LDAP — account identity source
+   */
+  authProvider          String                @default("LOCAL")
+  /**
+   * آخرین همگام‌سازی موفق LDAP که این کاربر را دید
+   */
+  ldapSyncedAt          DateTime?
   uploadedAttachments   MeetingAttachment[]
   agendaItemsOwned      MeetingAgendaItem[]
   minutesPublished      MeetingMinutes[]      @relation("minutesPublished")
@@ -68,13 +81,13 @@ model User {
   topicsCreated         MeetingTopic[]        @relation("topicsCreated")
   decisionsOwned        MeetingDecision[]     @relation("decisionsOwned")
   pushSubscriptions     PushSubscription[]
+  hostedAppointments    AppointmentProgram[]  @relation("appointmentHost")
+  appointmentBookings   AppointmentBooking[]  @relation("appointmentByUser")
+  appointmentResponses  AppointmentResponse[] @relation("appointmentResponse")
 
   @@index([branchId])
   @@index([orgId])
   @@index([isActive])
-  hostedAppointments    AppointmentProgram[]   @relation("appointmentHost")
-  appointmentBookings   AppointmentBooking[]   @relation("appointmentByUser")
-  appointmentResponses  AppointmentResponse[]  @relation("appointmentResponse")
 }
 
 model Role {
@@ -177,20 +190,20 @@ model TwoFactorChallenge {
 // ======================= Organization =======================
 
 model Organization {
-  id             String   @id @default(cuid())
-  name           String
-  slug           String   @unique
-  legalName      String?
-  timezone       String   @default("Asia/Tehran")
-  logoUrl        String?
+  id                String   @id @default(cuid())
+  name              String
+  slug              String   @unique
+  legalName         String?
+  timezone          String   @default("Asia/Tehran")
+  logoUrl           String?
   /// door-tablet display boards — admin toggle (per org)
-  displayEnabled Boolean  @default(false)
+  displayEnabled    Boolean  @default(false)
   /// attendance card in meeting details — admin toggle (per org)
-  attendanceEnabled Boolean @default(false)
+  attendanceEnabled Boolean  @default(false)
   /// room QR / guest check-in — admin toggle (per org)
-  qrCheckinEnabled Boolean @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  qrCheckinEnabled  Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   branches             Branch[]
   policies             MeetingPolicy[]
@@ -208,6 +221,7 @@ model Organization {
   availabilityMembers  AvailabilityMember[]
   availabilityRequests AvailabilityRequest[]
   appointmentPrograms  AppointmentProgram[]
+  ldapSyncRuns         LdapSyncRun[]
 }
 
 /// Org-wide closed / holiday calendar days (ISO YYYY-MM-DD in the org timezone).
@@ -290,27 +304,27 @@ model Floor {
 }
 
 model MeetingRoom {
-  id                    String    @id @default(cuid())
+  id                    String               @id @default(cuid())
   orgId                 String
   branchId              String
   name                  String
   capacity              Int
   description           String?
   color                 String?
-  isActive              Boolean   @default(true)
-  isVip                 Boolean   @default(false)
-  displayTokenHash      String?   @unique
+  isActive              Boolean              @default(true)
+  isVip                 Boolean              @default(false)
+  displayTokenHash      String?              @unique
   appointmentBookings   AppointmentBooking[] @relation("appointmentRoom")
-  displayCode           String?   @unique
+  displayCode           String?              @unique
   displayTokenCreatedAt DateTime?
-  minDurationMin        Int       @default(15)
-  maxDurationMin        Int       @default(480)
-  minLeadTimeMin        Int       @default(0)
-  maxAdvanceDays        Int       @default(60)
+  minDurationMin        Int                  @default(15)
+  maxDurationMin        Int                  @default(480)
+  minLeadTimeMin        Int                  @default(0)
+  maxAdvanceDays        Int                  @default(60)
   openTime              String?
   closeTime             String?
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
 
   org        Organization    @relation(fields: [orgId], references: [id], onDelete: Restrict)
   branch     Branch          @relation(fields: [branchId], references: [id])
@@ -447,25 +461,25 @@ model Meeting {
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
 
-  org           Organization          @relation(fields: [orgId], references: [id], onDelete: Restrict)
-  organizer     User                  @relation("organizer", fields: [organizerId], references: [id])
-  createdBy     User?                 @relation("meetingCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  branch        Branch?               @relation(fields: [branchId], references: [id])
-  room          MeetingRoom?          @relation(fields: [roomId], references: [id], onDelete: SetNull)
-  participants  MeetingParticipant[]
-  guests        MeetingGuest[]
-  approvals     MeetingApproval[]
-  events        MeetingEvent[]
-  reminders     MeetingReminder[]
-  calendarSyncs MeetingCalendarSync[]
-  series        MeetingSeries?        @relation(fields: [seriesId], references: [id], onDelete: SetNull)
-  attachments   MeetingAttachment[]
-  agendaItems   MeetingAgendaItem[]
-  secretaries   MeetingSecretary[]
+  org                Organization          @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  organizer          User                  @relation("organizer", fields: [organizerId], references: [id])
+  createdBy          User?                 @relation("meetingCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  branch             Branch?               @relation(fields: [branchId], references: [id])
+  room               MeetingRoom?          @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  participants       MeetingParticipant[]
+  guests             MeetingGuest[]
+  approvals          MeetingApproval[]
+  events             MeetingEvent[]
+  reminders          MeetingReminder[]
+  calendarSyncs      MeetingCalendarSync[]
+  series             MeetingSeries?        @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  attachments        MeetingAttachment[]
+  agendaItems        MeetingAgendaItem[]
+  secretaries        MeetingSecretary[]
   appointmentBooking AppointmentBooking?
-  topics        MeetingTopic[]
-  contentAcls   MeetingContentAcl[]
-  minutes       MeetingMinutes?
+  topics             MeetingTopic[]
+  contentAcls        MeetingContentAcl[]
+  minutes            MeetingMinutes?
 
   @@index([orgId])
   @@index([orgId, startAt])
@@ -897,12 +911,12 @@ model AvailabilityConfig {
 
 /// افراد مشمول فرآیند اعلام زمان آزاد
 model AvailabilityMember {
-  id        String    @id @default(cuid())
-  orgId     String
-  userId    String
-  addedById String
-  createdAt DateTime  @default(now())
-  removedAt DateTime?
+  id                String    @id @default(cuid())
+  orgId             String
+  userId            String
+  addedById         String
+  createdAt         DateTime  @default(now())
+  removedAt         DateTime?
   /// تنظیم فردی — null یعنی از تنظیم سازمان پیروی کن
   createDay         Int?
   periodKind        String?
@@ -958,43 +972,41 @@ model AvailabilitySlot {
   @@index([requestId, date])
 }
 
-
-
 // ======================= رزرو نوبت سازمانی (اپوینتمنت) =======================
 
 /// برنامه‌ی نوبت‌دهی — مسئول جلسه (روان‌شناس/HR/...) زمان‌های پیشنهادی خود را منتشر می‌کند.
 /// اسلات‌ها on-demand از windows محاسبه می‌شوند؛ هیچ اتاقی تا لحظه‌ی رزرو قطعی قفل نمی‌شود.
 model AppointmentProgram {
-  id            String   @id @default(cuid())
-  orgId         String
+  id             String   @id @default(cuid())
+  orgId          String
   /// مسئول برگزاری جلسه (برگزارکننده‌ی جلساتِ ساخته‌شده)
-  hostId        String
-  title         String
-  description   String?
+  hostId         String
+  title          String
+  description    String?
   /// موضوعات عمومی برای کارکنان — [{title}] (اطلاعات محرمانه در description نیست)
-  topics        Json?
+  topics         Json?
   /// ALL | BRANCH | USERS — محدوده‌ی مشاهده/رزرو
-  audienceType  String   @default("ALL")
+  audienceType   String   @default("ALL")
   /// برای BRANCH: شاخه‌های مجاز؛ برای USERS: کاربران مجاز
-  audienceIds   String[] @default([])
+  audienceIds    String[] @default([])
   /// اتاق‌های مجاز — رزرو در اولین اتاقِ آزاد
-  roomIds       String[]
+  roomIds        String[]
   /// مدت هر جلسه (دقیقه)
-  durationMin   Int      @default(30)
+  durationMin    Int      @default(30)
   /// فاصله‌ی استراحت بین جلسات (دقیقه)
-  bufferMin     Int      @default(0)
+  bufferMin      Int      @default(0)
   /// پنجره‌های در دسترس: [{daysOfWeek:[6,1], from:"09:00", to:"12:00"}] — زمان محلی org
-  windows       Json
-  validFrom     DateTime
-  validTo       DateTime
+  windows        Json
+  validFrom      DateTime
+  validTo        DateTime
   /// DRAFT | ACTIVE | DISABLED | CANCELLED | ENDED
-  status        String   @default("ACTIVE")
-  isConfidential Boolean @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  status         String   @default("ACTIVE")
+  isConfidential Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  org     Organization        @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  host    User                @relation("appointmentHost", fields: [hostId], references: [id], onDelete: Cascade)
+  org       Organization          @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  host      User                  @relation("appointmentHost", fields: [hostId], references: [id], onDelete: Cascade)
   bookings  AppointmentBooking[]
   responses AppointmentResponse[]
 
@@ -1005,18 +1017,18 @@ model AppointmentProgram {
 /// رزرو قطعی نوبت — هر رکورد یک جلسه‌ی واقعی ساخته است.
 /// یکتایی (programId, startAt) در سطح DB از رزرو هم‌زمان یک اسلات جلوگیری می‌کند.
 model AppointmentBooking {
-  id         String   @id @default(cuid())
-  orgId      String
-  programId  String
-  meetingId  String   @unique
-  userId     String
-  roomId     String
-  startAt    DateTime
-  endAt       DateTime
+  id           String    @id @default(cuid())
+  orgId        String
+  programId    String
+  meetingId    String    @unique
+  userId       String
+  roomId       String
+  startAt      DateTime
+  endAt        DateTime
   /// BOOKED | CANCELLED
-  status     String   @default("BOOKED")
-  createdAt  DateTime @default(now())
-  cancelledAt DateTime?
+  status       String    @default("BOOKED")
+  createdAt    DateTime  @default(now())
+  cancelledAt  DateTime?
   cancelReason String?
 
   program AppointmentProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
@@ -1033,16 +1045,16 @@ model AppointmentBooking {
 ///  - DECLINED: «در این برنامه شرکت نمی‌کنم» (دفعات نمایش کارت را صفر می‌کند)
 ///  - SEEN_ACK: صرفاً دیده شده (شمارنده‌ی نمایش)
 model AppointmentResponse {
-  id         String   @id @default(cuid())
-  orgId      String
-  programId  String
-  userId     String
+  id        String   @id @default(cuid())
+  orgId     String
+  programId String
+  userId    String
   /// DECLINED | SEEN_ACK
-  response   String
-  createdAt  DateTime @default(now())
+  response  String
+  createdAt DateTime @default(now())
 
   program AppointmentProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
-  user    User              @relation("appointmentResponse", fields: [userId], references: [id], onDelete: Cascade)
+  user    User               @relation("appointmentResponse", fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([programId, userId])
   @@index([orgId, userId])
@@ -1052,4 +1064,30 @@ model SystemMeta {
   key       String   @id
   value     Json
   updatedAt DateTime @updatedAt
+}
+
+/// اجرای همگام‌سازی LDAP — تاریخچه، وضعیت و قفل اجرای هم‌زمان
+model LdapSyncRun {
+  id         String    @id @default(cuid())
+  orgId      String
+  /**
+   * initial | scheduled | manual
+   */
+  trigger    String    @default("scheduled")
+  status     String    @default("RUNNING") // RUNNING | SUCCESS | FAILED | PARTIAL
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  error      String?
+
+  eligibleCount Int @default(0)
+  created       Int @default(0)
+  updated       Int @default(0)
+  disabled      Int @default(0)
+  reactivated   Int @default(0)
+  skipped       Int @default(0)
+  failed        Int @default(0)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, startedAt])
 }

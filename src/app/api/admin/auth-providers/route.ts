@@ -20,7 +20,14 @@ export async function GET() {
     // تنظیمات مؤثر این سازمان: DB (پنل) → env → none — رمز هرگز برگردانده نمی‌شود
     const orgLdap = await getLdapConfigSafe(actor.orgId).catch(() => null);
 
-    return ok({ providers, orgLdap });
+    // وضعیت همگام‌سازی (فقط وقتی LDAP فعال است — در غیر این صورت گمراه‌کننده است)
+    let syncStatus = null;
+    if (orgLdap?.enabled) {
+      const { getLdapSyncHistory } = await import("@/server/services/ldap-sync.service");
+      syncStatus = await getLdapSyncHistory(actor.orgId, 10).catch(() => null);
+    }
+
+    return ok({ providers, orgLdap, syncStatus });
   } catch (e) {
     return handleError(e);
   }
@@ -200,7 +207,16 @@ export async function PUT(req: NextRequest) {
       newValue: { enabled: saved.enabled, url: saved.url, hasPassword: saved.hasPassword },
       ip: req.headers.get("x-forwarded-for"),
     });
-    return ok({ ok: true, ldap: saved, message: saved.enabled ? "LDAP فعال شد" : "تنظیمات ذخیره شد (LDAP غیرفعال)" });
+    // فعال‌سازی → همگام‌سازی اولیه در پس‌زمینه (فایل نهایی جواب نمی‌گیرد — وضعیت از syncStatus قابل پیگیری است)
+    let initialSync = "skipped";
+    if (saved.enabled) {
+      initialSync = "started";
+      const { syncLdapUsers } = await import("@/server/services/ldap-sync.service");
+      void syncLdapUsers(actor.orgId, { trigger: "initial" }).catch((err) => {
+        console.error("[ldap] initial sync failed:", (err as Error).message);
+      });
+    }
+    return ok({ ok: true, ldap: saved, initialSync, message: saved.enabled ? "LDAP فعال شد — همگام‌سازی اولیه آغاز شد" : "تنظیمات ذخیره شد (LDAP غیرفعال)" });
   } catch (e) {
     return handleError(e);
   }

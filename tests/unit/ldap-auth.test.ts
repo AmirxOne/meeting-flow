@@ -78,7 +78,7 @@ describe("LDAP login", () => {
       }),
     );
 
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+    const existingUser = {
       id: "u1",
       email: "ali@example.com",
       fullName: "علی",
@@ -86,11 +86,16 @@ describe("LDAP login", () => {
       isActive: true,
       department: null,
       roles: [],
-    } as never);
+    } as never;
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(existingUser);
+    // لاگین LDAP موفق روی اکانت local → پیوند identity (update) همان اکانت را برمی‌گرداند
+    vi.mocked(prisma.user.update).mockResolvedValue(existingUser);
 
     const user = await authenticateLogin("ali@example.com", "ldap-pass");
     expect(user.id).toBe("u1");
     expect(prisma.user.create).not.toHaveBeenCalled();
+    // اکانت باید مال LDAP شناخته شود — externalId/authProvider آپدیت شده
+    expect(prisma.user.update).toHaveBeenCalled();
   });
 
   it("rejects invalid LDAP credentials", async () => {
@@ -192,6 +197,17 @@ describe("LDAP login", () => {
       }
       return null;
     }) as never);
+
+    const existingUser = {
+      id: "u1",
+      email: "ali@example.com",
+      fullName: "علی",
+      jobTitle: null,
+      isActive: true,
+      department: null,
+      roles: [],
+    } as never;
+    vi.mocked(prisma.user.update).mockResolvedValue(existingUser);
 
     const user = await authenticateLogin("09120001006", "ldap-pass");
     expect(user.id).toBe("u1");

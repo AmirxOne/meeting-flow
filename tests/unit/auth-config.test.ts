@@ -35,8 +35,6 @@ describe("parseAuthMethods", () => {
   });
 });
 
-describe("auth method flags", () => {
-});
 
 describe("escapeLdapFilter", () => {
   it("escapes special LDAP characters", () => {
