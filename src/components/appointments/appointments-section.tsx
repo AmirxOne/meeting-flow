@@ -75,14 +75,29 @@ function hhmm(t: string): string {
   return `${toFaDigits(Number(h))}:${toFaDigits(m.padStart(2, "0"))}`;
 }
 
-/** خلاصه‌ی انسانیِ روزها و ساعت‌های برنامه: «شنبه‌ها ۹ تا ۱۲» */
+/** ترتیب نمایش روزها: شنبه→جمعه (نه ترتیب JS که یکشنبه=۰ است) */
+const jWeekdayOrder = (d: number) => ((d + 1) % 7); // شنبه(6)→0، یکشنبه(0)→1، …
+
+/** خلاصه‌ی انسانیِ روزها و ساعت‌های برنامه: «شنبه‌ها ۹ تا ۱۲»
+ * همه‌ی پنجره‌ها نمایش داده می‌شوند (سقف مصنوعی حذف شد) — مرتب بر اساس روز و ساعت شروع */
 function windowsSummary(windows: WindowRow[] | null | undefined): string[] {
   if (!windows?.length) return [];
-  return windows.slice(0, 2).map((w) => {
-    const days = w.daysOfWeek.map((d) => WEEKDAY_FA[d] ?? "").filter(Boolean);
-    const dayTxt = days.length >= 6 ? "همه‌ی روزها" : days.length ? `${days.join(" و ")}‌ها` : "";
-    return `${dayTxt} ${hhmm(w.from)} تا ${hhmm(w.to)}`.trim();
-  });
+  return [...windows]
+    .sort((a, b) => {
+      const da = Math.min(...a.daysOfWeek.map(jWeekdayOrder));
+      const db = Math.min(...b.daysOfWeek.map(jWeekdayOrder));
+      if (da !== db) return da - db;
+      return a.from.localeCompare(b.from);
+    })
+    .map((w) => {
+      const days = w.daysOfWeek
+        .slice()
+        .sort((x, y) => jWeekdayOrder(x) - jWeekdayOrder(y))
+        .map((d) => WEEKDAY_FA[d] ?? "")
+        .filter(Boolean);
+      const dayTxt = days.length >= 6 ? "همه‌ی روزها" : days.length ? `${days.join(" و ")}‌ها` : "";
+      return `${dayTxt} ${hhmm(w.from)} تا ${hhmm(w.to)}`.trim();
+    });
 }
 
 

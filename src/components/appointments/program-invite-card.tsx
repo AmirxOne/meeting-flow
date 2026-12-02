@@ -37,10 +37,21 @@ function hhmm(t: string): string {
 }
 function windowsSummary(windows: Invite["windows"]): string {
   if (!windows?.length) return "";
-  return windows
-    .slice(0, 2)
+  const jWeekdayOrder = (d: number) => ((d + 1) % 7); // شنبه→جمعه
+  // همه‌ی پنجره‌ها — سقف ۲ حذف شد؛ مرتب بر اساس روز و ساعت شروع
+  return [...windows]
+    .sort((a, b) => {
+      const da = Math.min(...a.daysOfWeek.map(jWeekdayOrder));
+      const db = Math.min(...b.daysOfWeek.map(jWeekdayOrder));
+      if (da !== db) return da - db;
+      return a.from.localeCompare(b.from);
+    })
     .map((w) => {
-      const days = w.daysOfWeek.map((d) => WEEKDAY_FA[d] ?? "").filter(Boolean);
+      const days = w.daysOfWeek
+        .slice()
+        .sort((x, y) => jWeekdayOrder(x) - jWeekdayOrder(y))
+        .map((d) => WEEKDAY_FA[d] ?? "")
+        .filter(Boolean);
       const dayTxt = days.length >= 6 ? "همه‌ی روزها" : days.length ? `${days.join(" و ")}‌ها` : "";
       return `${dayTxt} ${hhmm(w.from)} تا ${hhmm(w.to)}`.trim();
     })
