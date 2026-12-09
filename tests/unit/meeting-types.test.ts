@@ -12,7 +12,16 @@ describe("solo and online meeting types", () => {
     expect(MEETING_TYPES).toContain("SOLO");
     expect(MEETING_TYPES).toContain("ONLINE");
     expect(TYPE_FA.SOLO).toBe("رزرو تکی");
-    expect(TYPE_FA.ONLINE).toBe("جلسه آنلاین");
+    expect(TYPE_FA.ONLINE).toBe("آنلاین");
+    expect(TYPE_FA.GROUP).toBe("تیمی");
+    expect(TYPE_FA.ONE_ON_ONE).toBe("فردی");
+  });
+
+  it("selectable options are exactly the 6 standard types", async () => {
+    const { MEETING_TYPE_OPTIONS } = await import("@/lib");
+    expect([...MEETING_TYPE_OPTIONS]).toEqual([
+      "INTERNAL", "EXTERNAL", "GROUP", "ONE_ON_ONE", "INTERVIEW", "ONLINE",
+    ]);
   });
 
   it("treats SOLO and ONLINE as invite-less types", () => {

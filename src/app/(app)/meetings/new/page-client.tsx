@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import Link from "next/link";
 import { CalendarPlus } from "@/components/ui/icon";
-import { cn, faNum, faStr, formatJalali, isoDateInTz, EQUIPMENT_FA, TYPE_FA, TYPE_HINT_FA, isSoloMeetingType, VIDEO_PROVIDER_FA, isVideoProvider } from "@/lib";
+import { cn, faNum, faStr, formatJalali, isoDateInTz, EQUIPMENT_FA, TYPE_FA, TYPE_HINT_FA, MEETING_TYPE_OPTIONS, isSoloMeetingType, VIDEO_PROVIDER_FA, isVideoProvider } from "@/lib";
 import { equipmentLabel } from "@/components/rooms/equipment-picker";
 import { formatClockInTz, DEFAULT_ORG_TIMEZONE } from "@/lib/timezone";
 import { J_WEEKDAYS_LONG, iranianWeekdayIndex, zonedTimeToUtc } from "@/lib/jalali";
@@ -570,7 +570,7 @@ async function findSlots() {
                     setVideoProvider("");
                   }
                 }}
-                options={Object.entries(TYPE_FA).map(([value, label]) => ({ value, label }))}
+                options={MEETING_TYPE_OPTIONS.map((value) => ({ value, label: TYPE_FA[value] }))}
               />
               {TYPE_HINT_FA[meetingType] && (
                 <p className="mt-1.5 text-[11px] leading-5 text-ink-soft">{TYPE_HINT_FA[meetingType]}</p>

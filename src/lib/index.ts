@@ -119,22 +119,25 @@ export const STATUS_FA: Record<string, string> = {
 export const TYPE_FA: Record<string, string> = {
   INTERNAL: "داخلی",
   EXTERNAL: "خارجی",
-  ONE_ON_ONE: "تک‌به‌تک",
-  GROUP: "گروهی",
+  ONE_ON_ONE: "فردی",
+  GROUP: "تیمی",
   INTERVIEW: "مصاحبه",
-  CLIENT: "مشتری",
-  QUICK: "سریع",
-  SOLO: "رزرو تکی",
-  ONLINE: "جلسه آنلاین",
+  CLIENT: "مشتری", // legacy — فقط نمایش رکوردهای قدیمی
+  QUICK: "سریع", // legacy — فقط نمایش رکوردهای قدیمی
+  SOLO: "رزرو تکی", // legacy — فقط نمایش رکوردهای قدیمی
+  ONLINE: "آنلاین",
 };
+
+/** انواع قابل انتخاب در فرم جلسه‌ی جدید — ۶ نوع استاندارد */
+export const MEETING_TYPE_OPTIONS = ["INTERNAL", "EXTERNAL", "GROUP", "ONE_ON_ONE", "INTERVIEW", "ONLINE"] as const;
 
 export const TYPE_HINT_FA: Record<string, string> = {
   SOLO: "اتاق را فقط برای خودتان رزرو می‌کنید — بدون دعوت‌شونده و بدون لینک ویدئو",
   ONLINE: "جلسه آنلاین — لینک گوگل‌میت/تیمز/زوم را وارد کنید؛ دعوت‌شونده حضوری لازم نیست",
   INTERNAL: "جلسه بین همکاران همان سازمان — بدون مهمان بیرونی",
   EXTERNAL: "با مهمان بیرونی — نیازمند تأیید اپراتور خواهد بود",
-  ONE_ON_ONE: "جلسه‌ی دو نفره با یک همکار یا مهمان",
-  GROUP: "جلسه‌ی گروهی با چند دعوت‌شونده",
+  ONE_ON_ONE: "جلسه‌ی فردی — دو نفره با یک همکار یا مهمان",
+  GROUP: "جلسه‌ی تیمی با چند دعوت‌شونده",
   INTERVIEW: "مصاحبه‌ی استخدامی — معمولاً کوتاه و دو طرفه",
   CLIENT: "جلسه با مشتری — نیازمند تأیید اپراتور خواهد بود",
   QUICK: "جلسه‌ی سریع و کوتاه — کمترین تشریفات",

@@ -6,7 +6,7 @@ import { BarChart3 } from "@/components/ui/icon";
 import { TrendChart, DonutChart, BarList } from "@/components/reports/charts";
 import { api } from "@/lib/api";
 import { Card, CardHeader, CardBody, EmptyState, SkeletonBlock } from "@/components/ui/card";
-import { cn, faNum, faPad2, faStr, formatJalali, isoDateInTz, startOfDayUtcFromIso, STATUS_FA, TYPE_FA } from "@/lib";
+import { cn, faNum, faPad2, faStr, formatJalali, isoDateInTz, startOfDayUtcFromIso, STATUS_FA, TYPE_FA, MEETING_TYPE_OPTIONS } from "@/lib";
 import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
 import { Select } from "@/components/ui/select";
 import { FilterBar } from "@/components/ui/filter-bar";
@@ -119,7 +119,7 @@ export function ReportsPage() {
       {
         key: "type",
         label: "نوع",
-        options: [{ value: "", label: "همه" }, ...Object.entries(TYPE_FA).map(([value, label]) => ({ value, label }))],
+        options: [{ value: "", label: "همه" }, ...MEETING_TYPE_OPTIONS.map((value) => ({ value, label: TYPE_FA[value] }))],
       },
     ],
     [branches, rooms, branchId],
