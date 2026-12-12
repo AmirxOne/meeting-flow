@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { meetingCreateSchema } from "@/lib/validations";
 import {
   MEETING_TYPES,
+  MEETING_TYPE_OPTIONS,
   TYPE_FA,
   isAutoApproveMeetingType,
   isSoloMeetingType,
@@ -36,6 +38,41 @@ describe("solo and online meeting types", () => {
     expect(isAutoApproveMeetingType("SOLO")).toBe(true);
     expect(isAutoApproveMeetingType("ONLINE")).toBe(true);
     expect(isAutoApproveMeetingType("CLIENT")).toBe(false);
+  });
+
+  it("every selectable type has its Persian label and no extra option exists", () => {
+    const labels = MEETING_TYPE_OPTIONS.map((t) => TYPE_FA[t]);
+    expect(labels).toEqual(["داخلی", "خارجی", "تیمی", "فردی", "مصاحبه", "آنلاین"]);
+    // مقادیر قدیمی برای «نمایش» رکوردهای پیشین حفظ شده‌اند — اما قابل انتخاب نیستند
+    for (const legacy of ["CLIENT", "QUICK", "SOLO"]) {
+      expect(TYPE_FA[legacy]).toBeTruthy();
+      expect(MEETING_TYPE_OPTIONS).not.toContain(legacy);
+    }
+    // چیزی خارج از این ۶ نوع در فرم ارسال نمی‌شود
+    expect(MEETING_TYPE_OPTIONS).not.toContain("CROSS_TEAM");
+  });
+
+  it("rejects values outside the catalog on create (CROSS_TEAM / unknown)", () => {
+    const base = {
+      title: "جلسه",
+      branchId: "cmb0branch0000000000000000",
+      roomId: "cmr0room000000000000000000",
+      startAt: "2038-01-01T08:00:00.000Z",
+      endAt: "2038-01-01T08:30:00.000Z",
+      status: "CONFIRMED",
+    };
+    for (const t of ["INTERNAL", "EXTERNAL", "GROUP", "ONE_ON_ONE", "INTERVIEW", "ONLINE"]) {
+      expect(meetingCreateSchema.safeParse({ ...base, meetingType: t }).success).toBe(true);
+    }
+    for (const t of ["CROSS_TEAM", "FOO", ""]) {
+      expect(meetingCreateSchema.safeParse({ ...base, meetingType: t }).success).toBe(false);
+    }
+  });
+
+  it("the shared option list drives request-side enums too (CROSS_TEAM is not selectable)", () => {
+    const E = z.enum(MEETING_TYPE_OPTIONS);
+    for (const t of MEETING_TYPE_OPTIONS) expect(E.safeParse(t).success).toBe(true);
+    expect(E.safeParse("CROSS_TEAM").success).toBe(false);
   });
 
   it("accepts SOLO and ONLINE on create payload", () => {

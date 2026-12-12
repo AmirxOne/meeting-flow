@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { MEETING_TYPE_OPTIONS } from "@/lib";
 import { z } from "zod";
 import { prisma } from "@/server/db";
 import { requireUser } from "@/server/auth/session";
@@ -11,7 +12,7 @@ const scheduleSchema = z.object({
   roomId: z.string().min(1),
   startAt: z.string().datetime(),
   endAt: z.string().datetime(),
-  meetingType: z.enum(["INTERNAL", "EXTERNAL", "CROSS_TEAM"]).default("INTERNAL"),
+  meetingType: z.enum(MEETING_TYPE_OPTIONS).default("INTERNAL"),
 });
 
 function canSchedule(user: { isSuperAdmin?: boolean; roleKeys: string[] }) {

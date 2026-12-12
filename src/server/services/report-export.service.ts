@@ -4,6 +4,7 @@
 // plus a meeting table. No external network at runtime.
 
 import path from "node:path";
+import { TYPE_FA } from "@/lib";
 import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
 import type { MeetingRow } from "./report.service";
@@ -20,11 +21,6 @@ const STATUS_FA: Record<string, string> = {
   COMPLETED: "برگزارشده",
   CANCELLED: "لغو شده",
   REJECTED: "رد شده",
-};
-const TYPE_FA: Record<string, string> = {
-  INTERNAL: "داخلی",
-  EXTERNAL: "بیرونی",
-  ONLINE: "آنلاین",
 };
 
 export interface ExportMeta {

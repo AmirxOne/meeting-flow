@@ -555,7 +555,7 @@ async function findSlots() {
                     setGuests([]);
                   }
                   // نوع داخلی → افراد/مهمان‌های خارجی معنا ندارند
-                  if (["INTERNAL", "GROUP", "QUICK", "ONLINE", "ONE_ON_ONE", "SOLO"].includes(v)) {
+                  if (["INTERNAL", "GROUP", "QUICK", "ONLINE", "SOLO"].includes(v)) {
                     if (people.some((x) => x.kind === "EXTERNAL") || guests.length) {
                       setPeople((p) => p.filter((x) => x.kind !== "EXTERNAL"));
                       setGuests([]);
@@ -645,7 +645,7 @@ async function findSlots() {
               max={meetingType === "ONE_ON_ONE" ? 1 : undefined}
               kinds={
                 // جلسات داخلی فقط همکاران — انواع مهمان‌دار، خارجی‌ها را هم می‌بینند
-                ["INTERNAL", "GROUP", "QUICK", "ONLINE", "ONE_ON_ONE", "SOLO"].includes(meetingType)
+                ["INTERNAL", "GROUP", "QUICK", "ONLINE", "SOLO"].includes(meetingType)
                   ? ["INTERNAL"]
                   : undefined
               }

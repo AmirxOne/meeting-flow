@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { Card, CardHeader, CardBody, SkeletonBlock, EmptyState } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/badges";
-import { faNum, formatJalali, cn, faStr } from "@/lib";
+import { faNum, formatJalali, cn, faStr, TYPE_FA as CentralTypeFa } from "@/lib";
 
 type Me = {
   summary: {
@@ -39,11 +39,8 @@ type Me = {
   }[];
 };
 
-const TYPE_FA: Record<string, string> = {
-  INTERNAL: "داخلی",
-  EXTERNAL: "بیرونی",
-  CROSS_TEAM: "بین‌تیمی",
-};
+/** برچسب انواع جلسه از منبع مرکزی — ۶ نوع استاندارد + مقادیر قدیمی برای رکوردهای پیشین */
+const TYPE_FA: Record<string, string> = { ...CentralTypeFa, CROSS_TEAM: "بین‌تیمی" };
 
 /** Personal report — «گزارش من»: my meetings, hours, top companions, topics. */
 export function MyReportsClient() {

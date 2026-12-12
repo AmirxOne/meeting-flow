@@ -308,7 +308,7 @@ async function main() {
     {
       id: "seed-meeting-3", title: "ارائه به مشتری — پروژه اتوماسیون", organizerId: userIds["manager@example.com"],
       branchId: branch2.id, roomId: "room-d", startAt: at(1, 9), endAt: at(1, 11),
-      status: "PENDING_APPROVAL", meetingType: "CLIENT",
+      status: "PENDING_APPROVAL", meetingType: "EXTERNAL",
       participants: [userIds["ali@example.com"]],
       guests: [{ name: "مهندس تهرانی", company: "صنایع نمونه", phone: "0913***8890", email: "tehrani@sample.ir" }],
     },
@@ -321,7 +321,7 @@ async function main() {
     {
       id: "seed-meeting-5", title: "جلسه سریع هم‌راستایی", organizerId: userIds["amir@example.com"],
       branchId: branch1.id, roomId: "room-a", startAt: at(2, 15), endAt: new Date(at(2, 15).getTime() + 30 * 60000),
-      status: "CONFIRMED", meetingType: "QUICK",
+      status: "CONFIRMED", meetingType: "ONE_ON_ONE",
       participants: [userIds["ali@example.com"]],
     },
     {
