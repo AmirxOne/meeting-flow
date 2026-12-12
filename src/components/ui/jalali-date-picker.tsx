@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, ChevronLeft, CalendarDays } from "@/components/ui/icon";
+import { ChevronRight, ChevronLeft, CalendarDays, Clock } from "@/components/ui/icon";
 import { cn, faNum } from "@/lib";
 import { Select } from "@/components/ui/select";
 import { jMonthGrid, J_MONTHS, J_WEEKDAYS_SHORT, toJalali, toGregorian } from "@/lib/jalali";
@@ -245,7 +245,10 @@ export function JalaliDatePicker({
   );
 }
 
-/** Persian time picker — custom Select dropdowns (no native <select>). */
+/**
+ * Persian time picker — دکمه‌ی تریگر + پنل دو-ستونی (ساعت | دقیقه) قابل اسکرول.
+ * جایگزین دو Select تنگ قبلی که انتخاب ساعت را عملاً ناممکن می‌کرد.
+ */
 export function TimePicker({
   value,
   onChange,
@@ -258,25 +261,110 @@ export function TimePicker({
   className?: string;
 }) {
   const [h, m] = value.split(":").map(Number);
+  const hasH = Number.isFinite(h);
+  const hasM = Number.isFinite(m);
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const hourRef = useRef<HTMLDivElement>(null);
+  const minuteRef = useRef<HTMLDivElement>(null);
+
   const hours = Array.from({ length: 24 }, (_, i) => i);
-  const minutes = [0, 15, 30, 45];
+  const minutes = Array.from({ length: 12 }, (_, i) => i * 5); // گام ۵ دقیقه
+
+  // بستن با کلیک بیرون
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
+  // اسکرول به مقدار انتخاب‌شده هنگام باز شدن
+  useEffect(() => {
+    if (!open) return;
+    const center = (box: HTMLDivElement | null, sel: string) => {
+      const el = box?.querySelector<HTMLElement>(sel);
+      if (box && el) box.scrollTop = el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2;
+    };
+    if (hasH) center(hourRef.current, `[data-h="${h}"]`);
+    if (hasM) center(minuteRef.current, `[data-m="${m}"]`);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function setHour(hh: number) {
+    onChange(`${String(hh).padStart(2, "0")}:${String(hasM ? m : 0).padStart(2, "0")}`);
+  }
+  function setMinute(mm: number) {
+    onChange(`${String(hasH ? h : 0).padStart(2, "0")}:${String(mm).padStart(2, "0")}`);
+    // انتخاب دقیقه = تکمیل انتخاب → بستن پنل
+    setOpen(false);
+  }
+
+  const display = value ? faNum(value) : "";
 
   return (
-    <div className={cn("grid grid-cols-2 gap-2", className)}>
-      <Select
+    <div ref={rootRef} className={cn("relative", className)} data-testid="time-picker">
+      <button
+        type="button"
         disabled={disabled}
-        value={Number.isFinite(h) ? String(h) : ""}
-        onChange={(v) => onChange(`${v.padStart(2, "0")}:${Number.isFinite(m) ? String(m).padStart(2, "0") : "00"}`)}
-        placeholder="ساعت"
-        options={hours.map((x) => ({ value: String(x), label: faNum(String(x).padStart(2, "0")) }))}
-      />
-      <Select
-        disabled={disabled}
-        value={Number.isFinite(m) ? String(m) : ""}
-        onChange={(v) => onChange(`${Number.isFinite(h) ? String(h).padStart(2, "0") : "00"}:${v.padStart(2, "0")}`)}
-        placeholder="دقیقه"
-        options={minutes.map((x) => ({ value: String(x), label: faNum(String(x).padStart(2, "0")) }))}
-      />
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "flex h-10 w-full items-center justify-between gap-2 rounded-md border bg-white px-3.5 text-right text-[13px] transition-colors",
+          open ? "border-ink" : "border-[#d9d9e0] hover:border-ink/50",
+          disabled && "cursor-not-allowed opacity-60",
+        )}
+      >
+        <span className={cn("flex-1 tabular-nums", display ? "font-medium text-ink" : "text-ink-faint")}>
+          {display || "--:--"}
+        </span>
+        <Clock className="h-4 w-4 shrink-0 text-ink-soft" />
+      </button>
+
+      {open && (
+        <div className="absolute top-[calc(100%+6px)] right-0 z-50 flex overflow-hidden rounded-xl border border-line bg-white shadow-lg">
+          {/* ساعت */}
+          <div className="w-[76px] border-l border-line">
+            <p className="border-b border-line bg-paper-soft px-2 py-1.5 text-center text-[10px] font-bold text-ink-soft">ساعت</p>
+            <div ref={hourRef} className="max-h-56 overflow-y-auto py-1">
+              {hours.map((x) => (
+                <button
+                  key={x}
+                  type="button"
+                  data-h={x}
+                  onClick={() => setHour(x)}
+                  className={cn(
+                    "block w-full py-1.5 text-center text-[12.5px] tabular-nums transition-colors",
+                    hasH && x === h ? "bg-ink font-bold text-white" : "text-ink hover:bg-paper-soft",
+                  )}
+                >
+                  {faNum(String(x).padStart(2, "0"))}
+                </button>
+              ))}
+            </div>
+          </div>
+          {/* دقیقه */}
+          <div className="w-[76px]">
+            <p className="border-b border-line bg-paper-soft px-2 py-1.5 text-center text-[10px] font-bold text-ink-soft">دقیقه</p>
+            <div ref={minuteRef} className="max-h-56 overflow-y-auto py-1">
+              {minutes.map((x) => (
+                <button
+                  key={x}
+                  type="button"
+                  data-m={x}
+                  onClick={() => setMinute(x)}
+                  className={cn(
+                    "block w-full py-1.5 text-center text-[12.5px] tabular-nums transition-colors",
+                    hasM && x === m ? "bg-ink font-bold text-white" : "text-ink hover:bg-paper-soft",
+                  )}
+                >
+                  {faNum(String(x).padStart(2, "0"))}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
